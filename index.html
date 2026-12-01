@@ -713,9 +713,14 @@
                     <span class="text-gray-500">Nota total</span>
                     <span id="totalNotaRubrica" class="font-bold text-indigo-900 text-base">0.0 / 10</span>
                 </div>
-                <button onclick="guardarEvaluacionRubrica()" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-2.5 rounded-xl text-xs transition">
-                    Guardar nota
-                </button>
+                <div class="grid grid-cols-2 gap-2">
+                    <button onclick="guardarEvaluacionRubrica(true)" class="w-full bg-white border-2 border-indigo-200 hover:bg-indigo-50 text-indigo-700 font-bold py-2.5 rounded-xl text-xs transition">
+                        Guardar avance
+                    </button>
+                    <button onclick="guardarEvaluacionRubrica(false)" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-2.5 rounded-xl text-xs transition">
+                        Guardar nota
+                    </button>
+                </div>
             </div>
         </div>
     </div>
@@ -1764,14 +1769,19 @@
         function calcularNotaRubrica(nombreRubrica, puntosPorCriterio) {
             const rubrica = rubricasPersonalizadas[nombreRubrica];
             if (!rubrica) return 0;
-            let total = 0;
+            let total = 0, maxTodos = 0, maxAplica = 0;
             rubrica.criterios.forEach(c => {
+                maxTodos += c.max;
+                if (puntosPorCriterio?.[c.nombre] === 'NA') return; // No aplica: no suma ni resta
+                maxAplica += c.max;
                 let v = parseFloat(puntosPorCriterio?.[c.nombre]);
                 if (isNaN(v)) v = 0;
                 if (v < 0) v = 0;
                 if (v > c.max) v = c.max;
                 total += v;
             });
+            if (maxAplica === 0) return 0;
+            if (Math.abs(maxAplica - maxTodos) > 0.0001) total = total * maxTodos / maxAplica;
             return Math.round(total * 100) / 100;
         }
 
@@ -2061,46 +2071,71 @@
         }
 
         function recalcularTotalRubricaModal() {
-            let total = 0;
+            let total = 0, maxTodos = 0, maxAplica = 0, hechos = 0, cantidad = 0;
             document.querySelectorAll('#listaCriteriosEvaluacion .criterio-rubrica-input').forEach(inp => {
+                const max = parseFloat(inp.dataset.max) || 0;
+                cantidad++; maxTodos += max;
+                if (inp.value === 'NA') { hechos++; return; }
+                maxAplica += max;
                 let v = parseFloat(inp.value);
-                const max = parseFloat(inp.dataset.max);
-                if (isNaN(v)) v = 0;
+                if (isNaN(v)) v = 0; else hechos++;
                 if (v < 0) v = 0;
                 if (v > max) v = max;
                 total += v;
             });
-            document.getElementById('totalNotaRubrica').innerText = `${total.toFixed(1)} / 10`;
+            const nota = (maxAplica > 0 && Math.abs(maxAplica - maxTodos) > 0.0001) ? total * maxTodos / maxAplica : total;
+            document.getElementById('totalNotaRubrica').innerText = `${nota.toFixed(1)} / 10` + (hechos < cantidad ? ` · ${hechos}/${cantidad} evaluados` : '');
         }
 
-        function guardarEvaluacionRubrica() {
-            const faltanNiveles = document.querySelectorAll('#listaCriteriosEvaluacion input[data-nivel="1"]');
-            const sinElegir = Array.from(faltanNiveles).filter(inp => inp.value === '').length;
-            if (sinElegir > 0) { mostrarToast(`Faltan ${sinElegir} criterio${sinElegir === 1 ? '' : 's'} por evaluar.`, 'error'); return; }
+        function guardarEvaluacionRubrica(soloAvance) {
             const claveDB = claveDBInsumoActual();
+            const inputs = Array.from(document.querySelectorAll('#listaCriteriosEvaluacion .criterio-rubrica-input'));
             const puntos = {};
-            document.querySelectorAll('#listaCriteriosEvaluacion .criterio-rubrica-input').forEach(inp => {
+            let sinElegir = 0;
+            inputs.forEach(inp => {
+                const nombre = inp.dataset.criterio;
+                if (inp.value === 'NA') { puntos[nombre] = 'NA'; return; }
+                if (inp.dataset.nivel === '1' && inp.value === '') { sinElegir++; return; }
                 let v = parseFloat(inp.value);
                 const max = parseFloat(inp.dataset.max);
                 if (isNaN(v)) v = 0;
                 if (v < 0) v = 0;
                 if (v > max) v = max;
-                puntos[inp.dataset.criterio] = v;
+                puntos[nombre] = v;
             });
-            const notaFinal = calcularNotaRubrica(rubricaUsadaEnModal, puntos);
+            const evaluados = Object.keys(puntos).length;
+            if (soloAvance && evaluados === 0) { mostrarToast('Aún no calificaste ningún criterio.', 'info'); return; }
+            if (!soloAvance && sinElegir > 0) {
+                mostrarToast(`Faltan ${sinElegir} criterio${sinElegir === 1 ? '' : 's'}. Usa "Guardar avance" para continuar después.`, 'error', 4500);
+                return;
+            }
+            if (!soloAvance && !Object.keys(puntos).some(k => puntos[k] !== 'NA')) {
+                mostrarToast('Todos los criterios están como "No aplica".', 'error');
+                return;
+            }
 
             if (!notasGuardadas[claveDB]) {
                 notasGuardadas[claveDB] = { fecha: obtenerFechaActualFormato(), notas: {}, asistencia: {}, observaciones: {}, evidencias: {}, rubricaPuntos: {} };
             }
+            if (!notasGuardadas[claveDB].notas) notasGuardadas[claveDB].notas = {};
             if (!notasGuardadas[claveDB].rubricaPuntos) notasGuardadas[claveDB].rubricaPuntos = {};
             notasGuardadas[claveDB].rubricaPuntos[alumnoActualRubrica] = puntos;
-            notasGuardadas[claveDB].notas[alumnoActualRubrica] = notaFinal;
+
+            let notaFinal = null;
+            if (!soloAvance) {
+                notaFinal = calcularNotaRubrica(rubricaUsadaEnModal, puntos);
+                notasGuardadas[claveDB].notas[alumnoActualRubrica] = notaFinal;
+                // La casilla de la pantalla debe mostrar ya la nueva nota; si no, el guardado
+                // silencioso de cargarEstudiantesYNotas() la volvería a dejar vacía.
+                const casilla = Array.from(document.querySelectorAll('.nota-input')).find(i => i.getAttribute('data-estudiante') === alumnoActualRubrica);
+                if (casilla) casilla.value = notaFinal;
+            }
             guardarLS('notasGuardadasDB', notasGuardadas);
 
             cerrarModalEvaluarRubrica();
             cargarEstudiantesYNotas();
             actualizarIndicadorGuardado();
-            mostrarToast(`Nota guardada: ${notaFinal.toFixed(1)}`, 'exito');
+            mostrarToast(soloAvance ? `Avance guardado: ${evaluados} criterio${evaluados === 1 ? '' : 's'}.` : `Nota guardada: ${notaFinal.toFixed(1)}`, 'exito');
         }
 
         // Permite usar una rúbrica distinta solo para este alumno (ej. adaptación puntual)
@@ -3007,6 +3042,7 @@
 
             // Se construye el HTML en un arreglo y se inserta una sola vez (mucho más
             // rápido que concatenar con += dentro del bucle, especialmente con nóminas grandes).
+            recuperarNotasPerdidasRubrica(lista);
             const filas = lista.map((nombreOriginal, idx) => {
                 const nombre = nombreOriginal;
                 const nombreSeguro = escapeHtml(nombre);
@@ -3029,7 +3065,7 @@
                 const controlNota = rubricaDelAlumno
                     ? `<input type="hidden" value="${notaExistente}" data-estudiante="${nombreAttr}" class="nota-input">
                        <button type="button" onclick="abrirModalEvaluarRubrica('${nombreAttr}')" class="w-14 bg-violet-50 border-2 border-violet-300 hover:bg-violet-100 text-violet-800 font-bold text-center text-xs rounded-xl py-1.5 px-1 transition flex-shrink-0 ${esNotaBaja ? 'nota-baja' : ''}" title="Evaluar con rúbrica: ${escapeHtml(rubricaDelAlumno)}" aria-label="Evaluar con rúbrica a ${nombreSeguro}">
-                            ${notaExistente !== "" ? parseFloat(notaExistente).toFixed(1) : '<i class="fa-solid fa-clipboard-check"></i>'}
+                            ${notaExistente !== "" ? parseFloat(notaExistente).toFixed(1) : textoAvanceRubrica(claveDB, nombre, rubricaDelAlumno)}
                        </button>`
                     : `<input type="number" step="0.01" min="0" max="10" placeholder="0.00" value="${notaExistente}" data-estudiante="${nombreAttr}" oninput="validarNotaInput(this)" class="nota-input w-14 bg-gray-50 border-2 border-indigo-200 focus:border-indigo-600 focus:bg-white text-gray-900 font-bold text-center text-sm rounded-xl py-1 px-1 focus:outline-none transition flex-shrink-0 ${esNotaBaja ? 'nota-baja' : ''}" aria-label="Nota de ${nombreSeguro}">`;
 
@@ -4551,7 +4587,7 @@
         }
 
         function botonesNivelesHtml(c, i, rubrica, elegido) {
-            return c.niveles.map((n, k) => {
+            const niveles = c.niveles.map((n, k) => {
                 const info = (rubrica.niveles && rubrica.niveles[k]) || {};
                 const activo = k === elegido;
                 const clase = activo ? COLORES_NIVEL[Math.min(k, 3)].on : 'bg-white border-gray-200 text-gray-700 hover:bg-gray-50';
@@ -4560,12 +4596,15 @@
                     <span class="min-w-0"><span class="block text-[11px] font-bold">${escapeHtml(info.abrev || '')}${info.nombre ? ' · ' + escapeHtml(info.nombre) : ''}</span><span class="block text-[11px] ${activo ? '' : 'text-gray-500'} leading-snug">${escapeHtml(n.d || '')}</span></span>
                 </button>`;
             }).join('');
+            const na = elegido === 'NA';
+            return niveles + `<button type="button" onclick="marcarNoAplicaRubrica(${i})" aria-pressed="${na}" class="w-full text-center rounded-xl border-2 px-2.5 py-1.5 text-[11px] font-bold transition ${na ? 'bg-gray-200 border-gray-400 text-gray-700' : 'bg-white border-dashed border-gray-300 text-gray-500 hover:bg-gray-50'}">${na ? '<i class="fa-solid fa-ban"></i> No aplica · toca para evaluar' : 'No aplica a este alumno'}</button>`;
         }
         function htmlCriterioConNiveles(c, i, guardado, rubrica) {
-            const elegido = guardado !== undefined ? c.niveles.findIndex(n => n.p === parseFloat(guardado)) : -1;
+            const elegido = guardado === 'NA' ? 'NA' : (guardado !== undefined ? c.niveles.findIndex(n => n.p === parseFloat(guardado)) : -1);
+            const valor = elegido === 'NA' ? 'NA' : (elegido >= 0 ? c.niveles[elegido].p : '');
             return `<div class="rounded-2xl border border-gray-200 p-2.5" data-bloque="${i}">
                 <p class="text-xs font-bold text-gray-800 mb-2 leading-snug">${escapeHtml(c.nombre)}</p>
-                <input type="hidden" class="criterio-rubrica-input" data-nivel="1" data-criterio="${escapeHtml(c.nombre)}" data-max="${c.max}" value="${elegido >= 0 ? c.niveles[elegido].p : ''}">
+                <input type="hidden" class="criterio-rubrica-input" data-nivel="1" data-criterio="${escapeHtml(c.nombre)}" data-max="${c.max}" value="${valor}">
                 <div data-botones="${i}">${botonesNivelesHtml(c, i, rubrica, elegido)}</div>
             </div>`;
         }
@@ -4578,6 +4617,46 @@
             bloque.querySelector('input').value = c.niveles[k].p;
             bloque.querySelector(`[data-botones="${i}"]`).innerHTML = botonesNivelesHtml(c, i, rubrica, k);
             recalcularTotalRubricaModal();
+        }
+        // "No aplica": el criterio no cuenta y la nota se calcula sobre los demás criterios.
+        function marcarNoAplicaRubrica(i) {
+            const rubrica = rubricasPersonalizadas[rubricaUsadaEnModal];
+            if (!rubrica) return;
+            const c = rubrica.criterios[i];
+            const bloque = document.querySelector(`#listaCriteriosEvaluacion [data-bloque="${i}"]`);
+            if (!bloque) return;
+            const inp = bloque.querySelector('input');
+            const pasaANA = inp.value !== 'NA';
+            inp.value = pasaANA ? 'NA' : '';
+            bloque.querySelector(`[data-botones="${i}"]`).innerHTML = botonesNivelesHtml(c, i, rubrica, pasaANA ? 'NA' : -1);
+            recalcularTotalRubricaModal();
+        }
+
+        // En la casilla del alumno: la nota; si solo hay avance, "3/5"; si nada, el ícono.
+        function textoAvanceRubrica(claveDB, alumno, nombreRubrica) {
+            const r = rubricasPersonalizadas[nombreRubrica];
+            const n = Object.keys(notasGuardadas[claveDB]?.rubricaPuntos?.[alumno] || {}).length;
+            return (r && n > 0) ? `<span class="text-[10px]">${n}/${r.criterios.length}</span>` : '<i class="fa-solid fa-clipboard-check"></i>';
+        }
+        // Si un alumno tiene todos sus criterios calificados pero su nota quedó vacía, se recalcula
+        // con los puntos guardados (no modifica los puntos ni la rúbrica).
+        function recuperarNotasPerdidasRubrica(lista) {
+            const claveDB = claveDBInsumoActual();
+            const reg = notasGuardadas[claveDB];
+            if (!reg || !reg.rubricaPuntos) return;
+            if (!reg.notas) reg.notas = {};
+            let cambio = false;
+            lista.forEach(nombre => {
+                const pts = reg.rubricaPuntos[nombre];
+                if (!pts) return;
+                if (reg.notas[nombre] !== undefined && reg.notas[nombre] !== '') return;
+                const nombreRub = obtenerRubricaEfectiva(claveDB, nombre);
+                const r = rubricasPersonalizadas[nombreRub];
+                if (!r || !r.criterios.every(c => pts[c.nombre] !== undefined)) return;
+                reg.notas[nombre] = calcularNotaRubrica(nombreRub, pts);
+                cambio = true;
+            });
+            if (cambio) guardarLS('notasGuardadasDB', notasGuardadas);
         }
 
         // Lee un .docx: datos informativos + tabla "CRITERIOS DE EVALUACIÓN" (niveles y descripciones).
