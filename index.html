@@ -124,20 +124,23 @@
         .rep-tit b { font-size: 14px; }
         .rep-meta { width: 100%; font-size: 10px; margin: 6px 0; border-collapse: collapse; }
         .rep-meta td { padding: 2px 4px; }
-        .rep-tabla { width: 100%; border-collapse: collapse; font-size: 9px; }
-        .rep-tabla th, .rep-tabla td { border: 0.6px solid #374151; padding: 2px 3px; text-align: center; }
+        .rep-tabla { width: 100%; border-collapse: collapse; font-size: 8.5px; }
+        .rep-tabla th, .rep-tabla td { border: 0.6px solid #374151; padding: 1px 3px; text-align: center; line-height: 1.15; }
         .rep-tabla th { background: #e5e7eb; font-weight: 700; }
         .rep-tabla td.rep-nom { text-align: left; white-space: nowrap; }
         .rep-bajo { color: #b91c1c; font-weight: 700; }
-        .rep-stats { display: flex; gap: 14px; margin-top: 10px; align-items: flex-end; }
-        .rep-stats table { font-size: 9px; border-collapse: collapse; flex: 1; }
-        .rep-stats td, .rep-stats th { border: 0.6px solid #374151; padding: 2px 4px; }
+        .rep-stats { display: flex; gap: 14px; margin-top: 12px; align-items: stretch; justify-content: space-between; page-break-inside: avoid; break-inside: avoid; }
+        .rep-stats table { font-size: 9px; border-collapse: collapse; width: 58%; align-self: flex-start; }
+        .rep-stats td, .rep-stats th { border: 0.6px solid #374151; padding: 3px 5px; }
         .rep-stats th { background: #e5e7eb; }
-        .rep-bars { display: flex; gap: 10px; align-items: flex-end; height: 140px; padding: 0 8px; border-left: 1px solid #374151; border-bottom: 1px solid #374151; min-width: 130px; }
-        .rep-bar { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; font-size: 8px; width: 38px; }
-        .rep-bar i { display: block; width: 28px; }
+        .rep-chartbox { width: 40%; border: 0.6px solid #374151; padding: 6px 8px 4px; box-sizing: border-box; }
+        .rep-chart-t { text-align: center; font-size: 8px; font-weight: 700; margin-bottom: 4px; }
+        .rep-bars { display: flex; align-items: flex-end; justify-content: space-around; height: 118px; border-bottom: 1px solid #374151; }
+        .rep-bar { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; font-size: 8px; width: 30%; }
+        .rep-bar i { display: block; width: 70%; max-width: 40px; }
         .rep-bar span { font-weight: 700; margin-bottom: 2px; }
-        .rep-bar em { font-style: normal; margin-top: 2px; text-align: center; }
+        .rep-labels { display: flex; justify-content: space-around; font-size: 8px; margin-top: 3px; }
+        .rep-labels em { font-style: normal; width: 30%; text-align: center; }
         @media print {
             body.rep-abierto > *:not(#vistaReporte) { display: none !important; }
             #vistaReporte { position: static; overflow: visible; background: #fff; }
@@ -488,28 +491,34 @@
                             <p class="text-[11px] text-gray-500 leading-snug">Formato institucional: hojas T1, T2, T3 y cuadro final anual, con fórmulas.</p>
                         </div>
                     </div>
-                    <div class="mt-3 space-y-2">
-                        <div class="flex items-center gap-2">
-                            <span class="text-xs font-bold text-gray-700 w-24 flex-shrink-0">1er Trimestre</span>
+                    <div class="mt-3">
+                        <button type="button" id="botonDesplegarReportes" onclick="alternarOpcionesReporte()" aria-expanded="false" class="w-full flex items-center justify-between bg-indigo-50 hover:bg-indigo-100 text-indigo-800 font-bold text-xs rounded-xl px-3 py-2.5 transition">
+                            <span><i class="fa-solid fa-file-lines mr-1.5"></i> Reportes del curso</span>
+                            <i id="iconoDesplegarReportes" class="fa-solid fa-chevron-down transition-transform"></i>
+                        </button>
+                        <div id="opcionesReporte" class="hidden mt-3 space-y-2">
+                        <div id="repFila0" class="flex items-center gap-2">
+                            <span class="text-xs font-bold text-gray-700 w-24 flex-shrink-0 leading-tight">1er Trimestre<span id="repHint0" class="block text-[9px] font-normal text-gray-400"></span></span>
                             <button type="button" onclick="descargarReporteTrimestralCompleto(0)" class="flex-1 bg-emerald-500 hover:bg-emerald-600 text-white font-bold py-2 rounded-xl text-xs shadow flex items-center justify-center gap-1.5 active:scale-95 transition"><i class="fa-solid fa-file-excel"></i> Excel</button>
                             <button type="button" onclick="abrirVistaReporte(0)" class="flex-1 bg-rose-500 hover:bg-rose-600 text-white font-bold py-2 rounded-xl text-xs shadow flex items-center justify-center gap-1.5 active:scale-95 transition"><i class="fa-solid fa-file-pdf"></i> PDF</button>
                         </div>
-                        <div class="flex items-center gap-2">
-                            <span class="text-xs font-bold text-gray-700 w-24 flex-shrink-0">2do Trimestre</span>
+                        <div id="repFila1" class="flex items-center gap-2">
+                            <span class="text-xs font-bold text-gray-700 w-24 flex-shrink-0 leading-tight">2do Trimestre<span id="repHint1" class="block text-[9px] font-normal text-gray-400"></span></span>
                             <button type="button" onclick="descargarReporteTrimestralCompleto(1)" class="flex-1 bg-emerald-500 hover:bg-emerald-600 text-white font-bold py-2 rounded-xl text-xs shadow flex items-center justify-center gap-1.5 active:scale-95 transition"><i class="fa-solid fa-file-excel"></i> Excel</button>
                             <button type="button" onclick="abrirVistaReporte(1)" class="flex-1 bg-rose-500 hover:bg-rose-600 text-white font-bold py-2 rounded-xl text-xs shadow flex items-center justify-center gap-1.5 active:scale-95 transition"><i class="fa-solid fa-file-pdf"></i> PDF</button>
                         </div>
-                        <div class="flex items-center gap-2">
-                            <span class="text-xs font-bold text-gray-700 w-24 flex-shrink-0">3er Trimestre</span>
+                        <div id="repFila2" class="flex items-center gap-2">
+                            <span class="text-xs font-bold text-gray-700 w-24 flex-shrink-0 leading-tight">3er Trimestre<span id="repHint2" class="block text-[9px] font-normal text-gray-400"></span></span>
                             <button type="button" onclick="descargarReporteTrimestralCompleto(2)" class="flex-1 bg-emerald-500 hover:bg-emerald-600 text-white font-bold py-2 rounded-xl text-xs shadow flex items-center justify-center gap-1.5 active:scale-95 transition"><i class="fa-solid fa-file-excel"></i> Excel</button>
                             <button type="button" onclick="abrirVistaReporte(2)" class="flex-1 bg-rose-500 hover:bg-rose-600 text-white font-bold py-2 rounded-xl text-xs shadow flex items-center justify-center gap-1.5 active:scale-95 transition"><i class="fa-solid fa-file-pdf"></i> PDF</button>
                         </div>
-                        <div class="flex items-center gap-2 pt-2 border-t border-indigo-100">
-                            <span class="text-xs font-bold text-indigo-800 w-24 flex-shrink-0 leading-tight">Año completo<span class="block text-[9px] font-normal text-gray-500">T1, T2, T3 + cuadro final</span></span>
+                        <div id="repFila3" class="flex items-center gap-2 pt-2 border-t border-indigo-100">
+                            <span class="text-xs font-bold text-indigo-800 w-24 flex-shrink-0 leading-tight">Año completo<span id="repHint3" class="block text-[9px] font-normal text-gray-400"></span></span>
                             <button type="button" onclick="descargarReporteTrimestralCompleto()" class="flex-1 bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-2 rounded-xl text-xs shadow flex items-center justify-center gap-1.5 active:scale-95 transition"><i class="fa-solid fa-file-excel"></i> Excel</button>
                             <button type="button" onclick="abrirVistaReporte('todo')" class="flex-1 bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-2 rounded-xl text-xs shadow flex items-center justify-center gap-1.5 active:scale-95 transition"><i class="fa-solid fa-file-pdf"></i> PDF</button>
                         </div>
                         <button type="button" onclick="abrirModalDatosReporte()" class="w-full text-[11px] font-bold text-indigo-600 hover:text-indigo-800 underline pt-1"><i class="fa-solid fa-id-card"></i> Datos del reporte (docente, año lectivo, jornada)</button>
+                        </div>
                     </div>
                 </div>
             </div>
@@ -3751,6 +3760,39 @@
 
         // Pide una sola vez (y recuerda) los datos institucionales que la app no registra
         // por sí sola (año lectivo, jornada). El nombre del docente se toma de la cuenta de Google.
+        // Deja la tabla lista para imprimir: encabezado azul continuo, bordes definidos, franjas y formatos de número.
+        function pulirTablaExcel(ws, o) {
+            const GRIS = { style: 'thin', color: { rgb: '6B7280' } };
+            const MED = { style: 'medium', color: { rgb: '312E81' } };
+            const ref = (r, c) => XLSX.utils.encode_cell({ r, c });
+            const asegurar = (r, c) => { if (!ws[ref(r, c)]) ws[ref(r, c)] = { v: '', t: 's' }; return ws[ref(r, c)]; };
+            // Encabezado: todas las celdas (también las combinadas) con el mismo azul y borde
+            for (let r = o.cab[0]; r <= o.cab[1]; r++) for (let c = o.c1; c <= o.c2; c++) asegurar(r, c).s = o.estCab;
+            // Alumnos: bordes definidos, borde exterior marcado y franjas alternas
+            for (let r = o.r0; r < o.r0 + o.nF; r++) for (let c = o.c1; c <= o.c2; c++) {
+                const cel = asegurar(r, c), base = cel.s || {};
+                const borde = { top: GRIS, bottom: GRIS, left: GRIS, right: GRIS };
+                if (c === o.c1) borde.left = MED;
+                if (c === o.c2) borde.right = MED;
+                if (r === o.r0 + o.nF - 1) borde.bottom = MED;
+                cel.s = { font: base.font || { name: 'Arial', sz: 10, color: { rgb: '1F2937' } }, alignment: base.alignment || { vertical: 'center' }, border: borde };
+                if ((r - o.r0) % 2 === 1) cel.s.fill = { fgColor: { rgb: 'EEF2FF' } };
+                if (cel.t === 'n') cel.z = (c === o.c1) ? '0' : '0.00';
+            }
+            // Cuadro estadístico: bordes en todas las celdas (incluidas las combinadas) y formatos
+            if (o.stats) {
+                const rS = o.stats.rS, borde = { top: GRIS, bottom: GRIS, left: GRIS, right: GRIS };
+                for (let r = rS; r <= rS + 5; r++) for (let c = 0; c <= 3; c++) {
+                    const cel = asegurar(r, c);
+                    const base = (c === 1 && ws[ref(r, 0)]) ? ws[ref(r, 0)].s : cel.s;
+                    cel.s = { ...(base || {}), border: borde };
+                }
+                for (let r = rS + 1; r <= rS + 4; r++) ws[ref(r, 2)].z = '0';
+                for (let r = rS + 1; r <= rS + 3; r++) ws[ref(r, 3)].z = '0%';
+                ws[ref(rS + 5, 2)].z = '0.00';
+            }
+        }
+
         // ===================================================================
         // DATOS DEL REPORTE (cada docente edita su encabezado y su logo)
         // ===================================================================
@@ -3853,8 +3895,8 @@
                     anclas += `<xdr:oneCellAnchor><xdr:from><xdr:col>0</xdr:col><xdr:colOff>57150</xdr:colOff><xdr:row>0</xdr:row><xdr:rowOff>38100</xdr:rowOff></xdr:from><xdr:ext cx="${ancho}" cy="${alto}"/><xdr:pic><xdr:nvPicPr><xdr:cNvPr id="2" name="Logo"/><xdr:cNvPicPr><a:picLocks noChangeAspect="1"/></xdr:cNvPicPr></xdr:nvPicPr><xdr:blipFill><a:blip r:embed="rId1"/><a:stretch><a:fillRect/></a:stretch></xdr:blipFill><xdr:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${ancho}" cy="${alto}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></xdr:spPr></xdr:pic><xdr:clientData/></xdr:oneCellAnchor>`;
                 }
                 if (conGrafico) {
-                    const cw = Math.max(240, Math.min(520, (h.anchoPx || 560) - 12)) * EMU, ch = 190 * EMU;
-                    anclas += `<xdr:oneCellAnchor><xdr:from><xdr:col>0</xdr:col><xdr:colOff>57150</xdr:colOff><xdr:row>${rS + 7}</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:from><xdr:ext cx="${cw}" cy="${ch}"/><xdr:graphicFrame macro=""><xdr:nvGraphicFramePr><xdr:cNvPr id="3" name="Grafico"/><xdr:cNvGraphicFramePr/></xdr:nvGraphicFramePr><xdr:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/></xdr:xfrm><a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/chart"><c:chart xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart" r:id="rId2"/></a:graphicData></a:graphic></xdr:graphicFrame><xdr:clientData/></xdr:oneCellAnchor>`;
+                    const cw = Math.max(260, Math.min(400, (h.restoPx || 400) - 20)) * EMU, ch = 196 * EMU;
+                    anclas += `<xdr:oneCellAnchor><xdr:from><xdr:col>4</xdr:col><xdr:colOff>95250</xdr:colOff><xdr:row>${rS}</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:from><xdr:ext cx="${cw}" cy="${ch}"/><xdr:graphicFrame macro=""><xdr:nvGraphicFramePr><xdr:cNvPr id="3" name="Grafico"/><xdr:cNvGraphicFramePr/></xdr:nvGraphicFramePr><xdr:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/></xdr:xfrm><a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/chart"><c:chart xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart" r:id="rId2"/></a:graphicData></a:graphic></xdr:graphicFrame><xdr:clientData/></xdr:oneCellAnchor>`;
                 }
                 const dibujo = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><xdr:wsDr xmlns:xdr="http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="${NS_R}">${anclas}</xdr:wsDr>`;
                 const relDibujo = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">` +
@@ -3884,6 +3926,37 @@
             zip.file('[Content_Types].xml', tipos.replace(/(<Types[^>]*>)/, '$1' + extra));
         }
         // INYECCION>>
+
+        // ===== Reportes del curso: desplegable y trimestres bloqueados mientras no tengan notas =====
+        function trimestreTieneNotas(asig, par, trim) {
+            const pref = `${asig}_${par}_${trim}_`;
+            return Object.keys(notasGuardadas).some(k => k.startsWith(pref) &&
+                Object.values((notasGuardadas[k] && notasGuardadas[k].notas) || {}).some(n => n !== '' && n !== undefined && n !== null));
+        }
+        function actualizarEstadoReportes() {
+            const asig = document.getElementById('selectAsignatura').value;
+            const par = document.getElementById('selectParalelo').value;
+            const hay = NOMBRES_TRIM_REP.map(t => !!(asig && par) && trimestreTieneNotas(asig, par, t));
+            const habilitado = [hay[0], hay[1], hay[2], hay[0] && hay[1] && hay[2]];
+            habilitado.forEach((ok, i) => {
+                const fila = document.getElementById('repFila' + i);
+                if (!fila) return;
+                fila.querySelectorAll('button').forEach(b => {
+                    b.disabled = !ok;
+                    b.classList.toggle('opacity-40', !ok);
+                    b.classList.toggle('cursor-not-allowed', !ok);
+                });
+                const h = document.getElementById('repHint' + i);
+                if (h) h.innerText = ok ? '' : (i === 3 ? 'Con notas en los 3 trimestres' : 'Aún sin notas');
+            });
+        }
+        function alternarOpcionesReporte() {
+            const caja = document.getElementById('opcionesReporte');
+            const abierto = caja.classList.toggle('hidden') === false;
+            document.getElementById('iconoDesplegarReportes').style.transform = abierto ? 'rotate(180deg)' : '';
+            document.getElementById('botonDesplegarReportes').setAttribute('aria-expanded', String(abierto));
+            if (abierto) actualizarEstadoReportes();
+        }
 
         // ===================================================================
         // REPORTE EN PDF (vista de impresión A4: "Imprimir / Guardar PDF")
@@ -3956,11 +4029,12 @@
         function htmlEstadisticaReporte(st) {
             const colores = ['#10b981', '#f59e0b', '#ef4444'];
             const filas = st.g.map(x => `<tr><td style="text-align:left">${escapeHtml(x.texto)}</td><td>${x.n}</td><td>${Math.round(x.p * 100)}%</td></tr>`).join('');
-            const barras = st.g.map((x, i) => `<div class="rep-bar"><span>${Math.round(x.p * 100)}%</span><i style="height:${Math.max(2, Math.round(x.p * 100))}px;background:${colores[i]}"></i><em>${x.nombre}</em></div>`).join('');
+            const barras = st.g.map((x, i) => `<div class="rep-bar"><span>${Math.round(x.p * 100)}%</span><i style="height:${Math.max(2, Math.round(x.p * 95))}px;background:${colores[i]}"></i></div>`).join('');
+            const etiquetas = st.g.map(x => `<em>${x.nombre}</em>`).join('');
             return `<div class="rep-stats"><table><tr><th>RENDIMIENTO ACADÉMICO DE APORTES</th><th>N°</th><th>%</th></tr>${filas}
                 <tr><th style="text-align:left">TOTAL</th><th>${st.total}</th><th></th></tr>
                 <tr><th style="text-align:left">Promedio</th><th>${st.prom === '' ? '' : f2(st.prom)}</th><th>${st.letra}</th></tr></table>
-                <div class="rep-bars">${barras}</div></div>`;
+                <div class="rep-chartbox"><div class="rep-chart-t">RENDIMIENTO ACADÉMICO DE APORTES</div><div class="rep-bars">${barras}</div><div class="rep-labels">${etiquetas}</div></div></div>`;
         }
 
         function htmlPaginaTrimestre(d, cfg, asig, par, idx) {
@@ -4124,25 +4198,23 @@
                     setCell(4, 2, `DOCENTE:  ${docente}`, { estilo: estiloEtiqueta });
                     merges.push({ s: { r: 4, c: 2 }, e: { r: 4, c: totalCols - 1 } });
 
-                    setCell(5, 0, 'N°', { estilo: estiloCabeceraTabla });
-                    setCell(5, 1, 'N Ó M I N A', { estilo: estiloCabeceraTabla });
-                    setCell(5, 2, 'PERIODO ACADÉMICO', { estilo: estiloCabeceraTabla });
-                    merges.push({ s: { r: 5, c: 2 }, e: { r: 5, c: colPromedio } });
-                    setCell(5, colNotaFinal, 'NOTA FINAL', { estilo: estiloCabeceraTabla });
-                    merges.push({ s: { r: 5, c: colNotaFinal }, e: { r: 6, c: colNotaFinal } });
-
+                    const celdaCab = (r, c, txt) => setCell(r, c, txt, { estilo: estiloCabeceraTabla });
+                    const unirV = (r1, c1, r2, c2) => merges.push({ s: { r: r1, c: c1 }, e: { r: r2, c: c2 } });
+                    celdaCab(5, 0, 'N°'); unirV(5, 0, 7, 0);
+                    celdaCab(5, 1, 'N Ó M I N A'); unirV(5, 1, 7, 1);
+                    celdaCab(5, 2, 'PERIODO ACADÉMICO'); unirV(5, 2, 5, colPromedio);
+                    celdaCab(5, colNotaFinal, 'NOTA FINAL'); unirV(5, colNotaFinal, 7, colNotaFinal);
                     insumosRegulares.forEach((nombreIns, i) => {
-                        setCell(6, colInsumoIni + i, nombreIns, { estilo: estiloCabeceraTabla });
+                        celdaCab(6, colInsumoIni + i, nombreIns); unirV(6, colInsumoIni + i, 7, colInsumoIni + i);
                     });
                     if (esPonderado) {
-                        setCell(6, colProm70, 'Prom insumos 70%', { estilo: estiloCabeceraTabla });
-                        setCell(6, colProyecto, 'SUMATIVA 30%', { estilo: estiloCabeceraTabla });
-                        merges.push({ s: { r: 6, c: colProyecto }, e: { r: 6, c: colExamen } });
-                        setCell(7, colProyecto, 'Proyecto', { estilo: estiloCabeceraTabla });
-                        setCell(7, colExamen, 'Examen', { estilo: estiloCabeceraTabla });
+                        celdaCab(6, colProm70, 'Prom insumos 70%'); unirV(6, colProm70, 7, colProm70);
+                        celdaCab(6, colProyecto, 'SUMATIVA 30%'); unirV(6, colProyecto, 6, colExamen);
+                        celdaCab(6, colExamen, '');
+                        celdaCab(7, colProyecto, 'Proyecto');
+                        celdaCab(7, colExamen, 'Examen');
                     }
-                    setCell(6, colPromedio, 'Promedio', { estilo: estiloCabeceraTabla });
-                    merges.push({ s: { r: 6, c: colPromedio }, e: { r: 7, c: colPromedio } });
+                    celdaCab(6, colPromedio, 'Promedio'); unirV(6, colPromedio, 7, colPromedio);
 
                     const notaDeInsumoLetraDeCol = (col) => XLSX.utils.encode_col(col);
 
@@ -4239,19 +4311,16 @@
                         alt[0] = alt[1] = alt[2] = { hpt: 22 };
                         alt[3] = alt[4] = { hpt: 19 };
                         alt[5] = { hpt: 20 };
-                        alt[6] = { hpt: 50 };
+                        alt[6] = alt[7] = { hpt: 30 };
                         for (let rr2 = r0; rr2 < r0 + nF; rr2++) alt[rr2] = { hpt: 18 };
                         alt[rS] = { hpt: 22 };
                         alt[rS + 1] = alt[rS + 2] = alt[rS + 3] = { hpt: 30 };
                         alt[rS + 4] = alt[rS + 5] = { hpt: 19 };
                         ws['!rows'] = alt;
                         ws['!margins'] = { left: 0.4, right: 0.4, top: 0.5, bottom: 0.5, header: 0.3, footer: 0.3 };
-                        Object.keys(ws).forEach(k => {
-                            if (k[0] === '!' || k[0] === '_') return;
-                            const dc = XLSX.utils.decode_cell(k), cel = ws[k];
-                            if (cel.t === 'n' && !cel.z && dc.c >= 2 && dc.r >= r0 && dc.r < r0 + nF) cel.z = '0.00';
-                        });
+                        
                         ws.__rS = rS;
+                        pulirTablaExcel(ws, { cab: [5, 7], c1: 0, c2: totalCols - 1, r0: r0, nF: nF, estCab: estiloCabeceraTabla, stats: { rS } });
                     }
                     ws['!ref'] = XLSX.utils.encode_range({ s: { r: 0, c: 0 }, e: { r: filaInicioAlumnos + listaEstudiantes.length + 6, c: totalCols - 1 } });
                     ws['!merges'] = merges;
@@ -4265,7 +4334,7 @@
                     ws.__ancho = ws['!cols'].reduce((a, c) => a + c.wch, 0);
 
                     XLSX.utils.book_append_sheet(wb, ws, NOMBRES_HOJA[idxTrim]);
-                    infoHojas.push({ pos: wb.SheetNames.length, hoja: NOMBRES_HOJA[idxTrim], rS: ws.__rS, anchoPx: Math.round(ws.__ancho * 7 + 5), logo: true });
+                    infoHojas.push({ pos: wb.SheetNames.length, hoja: NOMBRES_HOJA[idxTrim], rS: ws.__rS, restoPx: Math.round(ws['!cols'].slice(4).reduce((a, c) => a + c.wch, 0) * 7), logo: true });
 
                     // Guarda el rango donde quedó "Promedio" de este trimestre, para el Cuadro Final
                     promediosPorTrimestre.push({ hoja: NOMBRES_HOJA[idxTrim], colPromedio, filaInicioAlumnos });
@@ -4307,6 +4376,7 @@
                     merges.push({ s: { r: 5, c: 2 }, e: { r: 5, c: 9 } });
                     setCell(5, 10, 'OBSERVACIONES', { estilo: estiloCabeceraTabla });
                     merges.push({ s: { r: 5, c: 10 }, e: { r: 6, c: 10 } });
+                    merges.push({ s: { r: 5, c: 0 }, e: { r: 6, c: 0 } }, { s: { r: 5, c: 1 }, e: { r: 6, c: 1 } });
 
                     ['1 T', 'CUAL', '2 T', 'CUAL', '3 T', 'CUAL', 'NOTA FINAL', 'CUALITATIVA'].forEach((txt, i) => {
                         setCell(6, 2 + i, txt, { estilo: estiloCabeceraTabla });
@@ -4336,6 +4406,7 @@
                         setCell(filaExcel, 10, '', { estilo: estiloCeldaDatos });
                     });
 
+                    pulirTablaExcel(ws, { cab: [5, 6], c1: 0, c2: totalCols - 1, r0: 7, nF: listaEstudiantes.length, estCab: estiloCabeceraTabla });
                     ws['!ref'] = XLSX.utils.encode_range({ s: { r: 0, c: 0 }, e: { r: 7 + listaEstudiantes.length - 1, c: totalCols - 1 } });
                     ws['!merges'] = merges;
                     ws['!cols'] = [{ wch: 6 }, { wch: 38 }, { wch: 9 }, { wch: 8 }, { wch: 9 }, { wch: 8 }, { wch: 9 }, { wch: 8 }, { wch: 12 }, { wch: 14 }, { wch: 18 }];
@@ -4917,6 +4988,7 @@
 
             if (nombre === 'resumen') renderizarResumen();
             if (nombre === 'asistencia') abrirVistaAsistencia();
+            if (nombre === 'reportes') actualizarEstadoReportes();
             if (nombre === 'registro') aplicarAsistenciaDiariaARegistro();
             if (nombre === 'reportes') actualizarContextoReportes();
             window.scrollTo({ top: 0 });
