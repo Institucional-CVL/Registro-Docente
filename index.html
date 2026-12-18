@@ -2311,6 +2311,10 @@
 
         // Muestra el desglose del promedio de un alumno al tocar el texto "Prom: X"
         function mostrarDetallePromedio(nombreAttr) {
+            abrirModalPorEstudiante(nombreAttr);
+        }
+        // (versión anterior: solo mostraba un aviso con el desglose)
+        function mostrarDetallePromedioAnterior(nombreAttr) {
             const asignatura = document.getElementById('selectAsignatura').value;
             const paralelo = document.getElementById('selectParalelo').value;
             const trimestre = document.getElementById('selectTrimestre').value;
@@ -4016,7 +4020,7 @@
             return { reg, esPond, filas, stats: estadisticaAportes(filas.map(f => f.letra), filas.map(f => f.total)) };
         }
 
-        const fnum = (v) => v === '' ? '' : String(Math.round(v * 100) / 100);
+        const fnum = (v) => v === '' ? '' : Number(v).toFixed(2); // notas siempre con 2 decimales (6.00, 8.50, 7.45)
         const f2 = (v) => v === '' ? '' : Number(v).toFixed(2);
 
         function htmlEncabezadoReporte(cfg, titulo, asig, par) {
@@ -4752,6 +4756,7 @@
 
         function cerrarModalPorEstudiante() {
             document.getElementById('modalPorEstudiante').classList.add('hidden');
+            editandoNotaDetalle = -1;
             estudianteDetalle = null;
         }
 
@@ -4790,11 +4795,13 @@
         function mostrarDetalleEstudianteIdx(i) { mostrarDetalleEstudiante(listaEstudiantesModal[i]); }
 
         function mostrarDetalleEstudiante(nombre) {
+            editandoNotaDetalle = -1;
             estudianteDetalle = nombre;
             renderizarDetalleEstudiante();
         }
 
         function elegirTrimestreDetalle(t) {
+            editandoNotaDetalle = -1;
             trimestreDetalle = t;
             renderizarDetalleEstudiante();
         }
@@ -4815,7 +4822,9 @@
                     insumo: ins,
                     categoria: ponderado ? obtenerCategoriaInsumo(claveKey, ins) : null,
                     nota: tiene ? parseFloat(nota) : null,
-                    noAplica: estudianteNoAplica(claveDB, nombre)
+                    noAplica: estudianteNoAplica(claveDB, nombre),
+                    claveDB: claveDB,
+                    conRubrica: !!rubricasPersonalizadas[obtenerRubricaEfectiva(claveDB, nombre)]
                 };
             });
             const sinCrear = [];
@@ -4834,6 +4843,7 @@
 
         function htmlDetalleTrimestre(nombre, trimestre) {
             const d = datosDetalleEstudiante(nombre, trimestre);
+            filasDetalleActual = d.filas;
             if (d.filas.length === 0) {
                 return `<div class="text-center text-gray-400 text-xs py-8"><i class="fa-solid fa-clipboard-list text-2xl mb-2 block text-gray-300"></i>Aún no hay insumos creados en este trimestre.</div>`;
             }
@@ -4842,14 +4852,10 @@
                 proyecto: ['Proyecto', 'bg-emerald-100 text-emerald-700'],
                 examen: ['Examen', 'bg-amber-100 text-amber-700']
             };
-            const filasHtml = d.filas.map(f => {
+            const filasHtml = d.filas.map((f, idx) => {
                 const tipo = d.ponderado
                     ? `<span class="inline-block ml-1 text-[9px] font-black px-1.5 py-0.5 rounded-md align-middle ${tipos[f.categoria][1]}">${tipos[f.categoria][0]}</span>` : '';
-                const nota = f.noAplica
-                    ? `<span class="inline-block text-[10px] font-bold px-2 py-0.5 rounded-md bg-gray-200 text-gray-600">No aplica</span>`
-                    : f.nota === null
-                    ? `<span class="inline-block text-[10px] font-bold px-2 py-0.5 rounded-md bg-amber-100 text-amber-800">Pendiente</span>`
-                    : `<span class="text-sm font-black ${f.nota < 7 ? 'text-rose-600' : 'text-emerald-700'}">${f.nota.toFixed(2)}</span>`;
+                const nota = htmlCeldaNotaDetalle(f, idx);
                 return `<tr class="border-b border-indigo-50 last:border-none">
                     <td class="py-2.5 pr-2 text-xs font-bold text-gray-800 break-words">${escapeHtml(f.insumo)}${tipo}</td>
                     <td class="py-2.5 text-right whitespace-nowrap">${nota}</td></tr>`;
@@ -4886,12 +4892,100 @@
                     <thead><tr class="border-b border-indigo-100"><th class="text-left pb-1.5 text-[10px] font-black text-indigo-900 uppercase tracking-wide">Insumo</th><th class="text-right pb-1.5 text-[10px] font-black text-indigo-900 uppercase tracking-wide">Nota</th></tr></thead>
                     <tbody>${filasHtml}</tbody>
                 </table>
+                <p class="text-[10px] text-gray-400 mt-1.5"><i class="fa-solid fa-pen"></i> Toca una nota (o "Pendiente") para escribirla o corregirla aquí.</p>
                 <div class="rounded-2xl border border-indigo-200 bg-indigo-50/60 p-3 mt-3">
                     <p class="text-[11px] font-bold text-indigo-900 uppercase tracking-wide">Promedio del trimestre</p>
                     <p class="text-2xl font-black mt-0.5 leading-tight ${promCls}">${promTxt} ${letra}</p>
                     ${desglose}
                 </div>
                 ${aviso}${sinCrear}`;
+        }
+
+        let filasDetalleActual = [];
+        let editandoNotaDetalle = -1;
+
+        // Celda de nota del panel: tocar para escribir/corregir (si tiene rúbrica, se edita desde Registro).
+        function htmlCeldaNotaDetalle(f, idx) {
+            if (f.noAplica) return `<span class="inline-block text-[10px] font-bold px-2 py-0.5 rounded-md bg-gray-200 text-gray-600">No aplica</span>`;
+            if (idx === editandoNotaDetalle) {
+                return `<div class="flex items-center justify-end gap-1.5">
+                    <input id="inputNotaDetalle" type="number" inputmode="decimal" step="0.01" min="0" max="10" value="${f.nota === null ? '' : f.nota.toFixed(2)}" placeholder="0.00" oninput="recortarDecimalesNota(this)" onkeydown="if(event.key==='Enter')confirmarNotaDetalle();if(event.key==='Escape')cancelarEdicionNotaDetalle();" class="w-20 text-center text-sm font-black bg-white border-2 border-indigo-400 rounded-lg py-1 focus:outline-none focus:ring-2 focus:ring-indigo-300">
+                    <button type="button" onclick="confirmarNotaDetalle()" class="w-8 h-8 rounded-lg bg-emerald-500 text-white" aria-label="Guardar nota"><i class="fa-solid fa-check"></i></button>
+                    <button type="button" onclick="cancelarEdicionNotaDetalle()" class="w-8 h-8 rounded-lg bg-gray-200 text-gray-600" aria-label="Cancelar"><i class="fa-solid fa-xmark"></i></button>
+                </div>`;
+            }
+            const valor = f.nota === null
+                ? `<span class="inline-block text-[10px] font-bold px-2 py-0.5 rounded-md bg-amber-100 text-amber-800">Pendiente</span>`
+                : `<span class="text-sm font-black ${f.nota < 7 ? 'text-rose-600' : 'text-emerald-700'}">${f.nota.toFixed(2)}</span>`;
+            if (f.conRubrica) {
+                return `<button type="button" onclick="mostrarToast('Esta nota viene de una rúbrica. Para cambiarla, califica de nuevo en Registro con la rúbrica.', 'info', 4500)" class="inline-flex items-center gap-1.5">${valor}<i class="fa-solid fa-clipboard-check text-[10px] text-indigo-400" aria-label="Con rúbrica"></i></button>`;
+            }
+            return `<button type="button" onclick="iniciarEdicionNotaDetalle(${idx})" class="inline-flex items-center gap-1.5 px-1 py-0.5 rounded-lg hover:bg-indigo-50 active:scale-95 transition" aria-label="Editar nota de ${escapeHtml(f.insumo)}">${valor}<i class="fa-solid fa-pen text-[9px] text-indigo-300"></i></button>`;
+        }
+        function recortarDecimalesNota(inp) {
+            const m = /^\d*\.?\d{0,2}/.exec(inp.value);
+            if (m && inp.value !== '' && m[0] !== inp.value) inp.value = m[0];
+        }
+        function redibujarDetalleConservandoPosicion() {
+            const cuerpo = document.getElementById('cuerpoPorEstudiante');
+            const y = cuerpo.scrollTop;
+            renderizarDetalleEstudiante();
+            cuerpo.scrollTop = y;
+        }
+        function iniciarEdicionNotaDetalle(idx) {
+            editandoNotaDetalle = idx;
+            redibujarDetalleConservandoPosicion();
+            const inp = document.getElementById('inputNotaDetalle');
+            if (inp) { inp.focus(); inp.select(); }
+        }
+        function cancelarEdicionNotaDetalle() {
+            editandoNotaDetalle = -1;
+            redibujarDetalleConservandoPosicion();
+        }
+        // Guarda SOLO la nota que se tocó. Si ya estaba calificada, pide confirmación y deja una bitácora local.
+        function confirmarNotaDetalle() {
+            const f = filasDetalleActual[editandoNotaDetalle];
+            const inp = document.getElementById('inputNotaDetalle');
+            const nombre = estudianteDetalle;
+            if (!f || !inp || !nombre) return;
+            let v = parseFloat(String(inp.value).replace(',', '.'));
+            if (isNaN(v) || v < 0 || v > 10) { mostrarToast('Escribe una nota entre 0 y 10.', 'error'); return; }
+            v = Math.round(v * 100) / 100;
+            if (f.nota !== null && Math.abs(f.nota - v) < 0.0001) { cancelarEdicionNotaDetalle(); return; }
+            if (f.nota !== null && !confirm(`"${f.insumo}" ya tenía la nota ${f.nota.toFixed(2)}.\n¿Cambiarla a ${v.toFixed(2)}?`)) return;
+
+            const claveDB = f.claveDB;
+            if (!notasGuardadas[claveDB]) {
+                notasGuardadas[claveDB] = { fecha: obtenerFechaActualFormato(), notas: {}, asistencia: {}, observaciones: {}, evidencias: {}, rubricaPuntos: {} };
+            }
+            if (!notasGuardadas[claveDB].notas) notasGuardadas[claveDB].notas = {};
+            notasGuardadas[claveDB].notas[nombre] = v;
+            guardarLS('notasGuardadasDB', notasGuardadas);
+            try {
+                const h = cargarLS('historialNotasEditadas', []);
+                h.push({ fecha: new Date().toLocaleString(), clave: claveDB, alumno: nombre, antes: f.nota, despues: v });
+                guardarLS('historialNotasEditadas', h.slice(-300));
+            } catch (e) { /* la bitácora es opcional */ }
+
+            // Si ese insumo está abierto en Registro, su casilla se actualiza para que el guardado silencioso no la pise.
+            if (claveDB === claveDBInsumoActual()) {
+                const casilla = Array.from(document.querySelectorAll('.nota-input')).find(i => i.getAttribute('data-estudiante') === nombre);
+                if (casilla) casilla.value = v.toFixed(2);
+            }
+            actualizarPromediosPantalla();
+            actualizarIndicadorGuardado();
+            editandoNotaDetalle = -1;
+            redibujarDetalleConservandoPosicion();
+
+            const msg = `Nota guardada: ${f.insumo} = ${v.toFixed(2)}`;
+            if (usuarioActual) {
+                actualizarEstadoSync('sincronizando');
+                db.collection("notas_profesor").doc(usuarioActual.uid).set({ notasGuardadasDB: notasGuardadas, ultimaActualizacion: new Date().toLocaleString() }, { merge: true })
+                    .then(() => { actualizarEstadoSync('sincronizado'); mostrarToast(msg, 'exito'); })
+                    .catch((error) => { actualizarEstadoSync('error'); mostrarToast(`${msg}. Guardada en este dispositivo; no se pudo sincronizar: ${error.message}`, 'error', 5000); });
+            } else {
+                mostrarToast(msg, 'exito');
+            }
         }
 
         function htmlDetalleAnual(nombre) {
