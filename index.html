@@ -3980,6 +3980,19 @@
             return { g, total, prom, letra: letraCualitativa(prom) };
         }
 
+        // Orden fijo en los reportes: primero los insumos normales (en el orden en que se crearon) y al final
+        // proyecto y examen, igual que en los cursos con 70/15/15. Se reconocen por el nombre (con o sin tilde).
+        function ordenarInsumosParaReporte(lista) {
+            const otros = [], proyectos = [], examenes = [];
+            lista.forEach(nombre => {
+                const t = normalizarTexto(nombre);
+                if (/examen/.test(t)) examenes.push(nombre);
+                else if (/proyecto/.test(t)) proyectos.push(nombre);
+                else otros.push(nombre);
+            });
+            return [...otros, ...proyectos, ...examenes];
+        }
+
         // Mismo cálculo que el Excel: insumos (+ proyecto y examen en 5to a 10mo) del trimestre.
         function datosReporteTrimestre(asig, par, idxTrim) {
             const trim = NOMBRES_TRIM_REP[idxTrim];
@@ -3997,6 +4010,7 @@
                 });
             }
             if (reg.length === 0) reg = ['Insumo 1'];
+            if (!esPond) reg = ordenarInsumosParaReporte(reg); // proyecto y examen siempre al final
             const notaDe = (ins, est) => { const n = notasGuardadas[`${asig}_${par}_${trim}_${ins}`]?.notas?.[est]; return (n !== undefined && n !== '') ? parseFloat(n) : ''; };
             const prom = (a) => a.reduce((x, y) => x + y, 0) / a.length;
             const filas = lista.map(est => {
@@ -4160,7 +4174,8 @@
                             else insumosRegulares.push(ins);
                         });
                     }
-                    if (insumosRegulares.length === 0) insumosRegulares = ['Insumo 1']; // deja al menos 1 columna para no romper el layout
+                    if (insumosRegulares.length === 0) insumosRegulares = ['Insumo 1'];
+                    if (!esPonderado) insumosRegulares = ordenarInsumosParaReporte(insumosRegulares); // proyecto y examen siempre al final // deja al menos 1 columna para no romper el layout
 
                     const numInsumos = insumosRegulares.length;
                     const colInsumoIni = 2; // C
